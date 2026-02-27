@@ -1,0 +1,42 @@
+using System.Text;
+using System.Security.Claims;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+using Microsoft.Extensions.Configuration;
+using EShop.Application.Services.Abstracts;
+using AppUserEntity = EShop.Domain.Entities.Concretes.AppUser;
+
+namespace EShop.Infrastructure.Services.Concretes;
+
+public class TokenService : ITokenService
+{
+    private readonly IConfiguration _configuration;
+
+    public TokenService(IConfiguration configuration)
+    {
+        _configuration = configuration;
+    }
+
+    public string CreateToken(AppUserEntity appUser)
+    {
+        var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["JWT:SecretKey"]!));
+
+        var tokenDescription = new SecurityTokenDescriptor()
+        {
+            Issuer = _configuration["JWT:IsSuer"],
+            Audience = _configuration["JWT:Audience"],
+            Expires = DateTime.UtcNow.AddMinutes(60),
+            SigningCredentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256),
+            Subject = new ClaimsIdentity(new Claim[]
+            {
+                new Claim(ClaimTypes.Name, appUser.Username!),
+                new Claim(ClaimTypes.Role, appUser.Role!),
+                new Claim(ClaimTypes.Email, appUser.Email!),
+            })
+        };
+
+        var tokenHandler = new JwtSecurityTokenHandler();
+        var token = tokenHandler.CreateToken(tokenDescription);
+        return tokenHandler.WriteToken(token);
+    }
+}
